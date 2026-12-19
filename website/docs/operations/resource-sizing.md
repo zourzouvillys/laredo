@@ -28,7 +28,7 @@ Memory usage is dominated by the in-memory targets:
 | Component | Memory per row |
 |---|---|
 | IndexedTarget | ~200-500 bytes (depends on row width) |
-| CompiledTarget | depends on compiled object size |
+| CompiledTarget | compiled object size, plus a copy of the source row (~200-500 bytes, more with JSON columns) unless built with `DiscardRows()` |
 | Fan-out target | ~200-500 bytes + journal entries |
 | Fan-out journal entry | ~200-400 bytes |
 

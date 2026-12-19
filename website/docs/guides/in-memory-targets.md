@@ -88,6 +88,24 @@ target := memory.NewCompiledTarget(
 )
 ```
 
+### Discarding source rows
+
+By default a compiled target keeps a copy of every source row alongside its compiled object, because `ExportSnapshot` writes the rows out. That copy is a map of every column, with JSON columns decoded into nested maps, and for a table of many small rows it can cost several times what the compiled object does.
+
+A target that is rebuilt from its source on every start and never snapshotted can drop it:
+
+```go
+target := memory.NewCompiledTarget(
+    memory.Compiler(parseRuleset),
+    memory.KeyFields("instance_id", "key"),
+    memory.DiscardRows(),
+)
+```
+
+With `DiscardRows`, queries, listeners and `RestoreSnapshot` behave as before. `ExportSnapshot` returns an error and `SupportsConsistentSnapshot` reports `false`, so a snapshot that includes this pipeline fails rather than writing an empty table. Do not combine it with a snapshot store.
+
+**Troubleshooting**: `export snapshot for pipeline …: compiled target was built with DiscardRows and holds no rows to export` means a snapshot was requested for a pipeline whose target discards rows. Remove `DiscardRows` from that target, or stop snapshotting the engine.
+
 ### Query API
 
 ```go
