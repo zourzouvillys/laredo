@@ -3,6 +3,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"iter"
 	"maps"
@@ -588,8 +589,28 @@ func CompiledFilter(fn func(laredo.Row) bool) CompiledTargetOption {
 	}
 }
 
+// DiscardRows makes the target keep only the compiled object for each row,
+// not the row it was compiled from.
+//
+// By default a CompiledTarget retains a copy of every source row so that
+// ExportSnapshot can write it out. That copy is a map of every column, with
+// any JSON column decoded into nested maps, and for a table of many small
+// rows it can cost several times what the compiled object does. A target
+// that is rebuilt from its source on every start and never snapshotted pays
+// for it and gets nothing back.
+//
+// With DiscardRows set, ExportSnapshot returns an error rather than an empty
+// or partial snapshot, and SupportsConsistentSnapshot reports false. Do not
+// combine it with a snapshot store. Queries, listeners and RestoreSnapshot
+// are unaffected.
+func DiscardRows() CompiledTargetOption {
+	return func(t *CompiledTarget) {
+		t.discardRows = true
+	}
+}
+
 // compiledEntry holds the compiled domain object alongside the original row
-// for snapshot export.
+// for snapshot export. row is nil when the target discards rows.
 type compiledEntry struct {
 	compiled any
 	row      laredo.Row
@@ -608,6 +629,9 @@ type CompiledTarget struct {
 	compiler  func(laredo.Row) (any, error)
 	keyFields []string
 	filter    func(laredo.Row) bool
+
+	// discardRows drops the source row once it is compiled; see DiscardRows.
+	discardRows bool
 
 	// Schema (set during OnInit).
 	table   laredo.TableIdentifier
@@ -740,7 +764,7 @@ func (t *CompiledTarget) insertRow(row laredo.Row) error {
 	}
 
 	key := buildKey(row, t.keyFields)
-	t.store[key] = compiledEntry{compiled: compiled, row: copyRow(row)}
+	t.store[key] = t.entry(compiled, row)
 	t.notifyCompiledListeners(nil, compiled)
 	return nil
 }
@@ -776,7 +800,7 @@ func (t *CompiledTarget) OnUpdate(_ context.Context, _ laredo.TableIdentifier, c
 
 	// Store new entry.
 	newKey := buildKey(columns, t.keyFields)
-	t.store[newKey] = compiledEntry{compiled: compiled, row: copyRow(columns)}
+	t.store[newKey] = t.entry(compiled, columns)
 
 	var oldCompiled any
 	if exists {
@@ -820,6 +844,10 @@ func (t *CompiledTarget) OnSchemaChange(_ context.Context, _ laredo.TableIdentif
 
 //nolint:revive // implements SyncTarget.
 func (t *CompiledTarget) ExportSnapshot(_ context.Context) ([]laredo.SnapshotEntry, error) {
+	if t.discardRows {
+		return nil, errors.New("compiled target was built with DiscardRows and holds no rows to export")
+	}
+
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
@@ -850,13 +878,26 @@ func (t *CompiledTarget) RestoreSnapshot(_ context.Context, _ laredo.TableSnapsh
 		}
 
 		key := buildKey(entry.Row, t.keyFields)
-		t.store[key] = compiledEntry{compiled: compiled, row: entry.Row}
+		if t.discardRows {
+			t.store[key] = compiledEntry{compiled: compiled}
+		} else {
+			t.store[key] = compiledEntry{compiled: compiled, row: entry.Row}
+		}
 	}
 	return nil
 }
 
 //nolint:revive // implements SyncTarget.
-func (t *CompiledTarget) SupportsConsistentSnapshot() bool { return true }
+func (t *CompiledTarget) SupportsConsistentSnapshot() bool { return !t.discardRows }
+
+// entry builds the stored entry for a compiled row, keeping a copy of the row
+// unless the target discards rows.
+func (t *CompiledTarget) entry(compiled any, row laredo.Row) compiledEntry {
+	if t.discardRows {
+		return compiledEntry{compiled: compiled}
+	}
+	return compiledEntry{compiled: compiled, row: copyRow(row)}
+}
 
 //nolint:revive // implements SyncTarget.
 func (t *CompiledTarget) OnClose(_ context.Context, _ laredo.TableIdentifier) error {

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`memory.DiscardRows()`** (`CompiledTarget` option): keep only the compiled
+  object for each row, not a copy of the source row. Cuts retained heap for
+  tables of many small rows (a 20,000-row test table went from ~445 to ~94
+  bytes per row). `ExportSnapshot` then returns an error and
+  `SupportsConsistentSnapshot` reports `false`; do not combine it with a
+  snapshot store. See the In-Memory Targets guide.
 - **Archive source** (`source/archive`, EDR-0006): replay a snapshotter archive
   (base snapshot + diffs + manifest) from disk as a `SyncSource`, so an engine can
   start with no database — for offline backup/restore, immediate startup, and
