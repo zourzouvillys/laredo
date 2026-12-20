@@ -246,15 +246,18 @@ func TestEngine_SourceRetry_isolatedPipelineStaysIsolated(t *testing.T) {
 		return ok
 	}, "good pipeline did not apply the insert")
 
+	// The two pipelines apply the insert independently, so the good one
+	// having it says nothing about whether the rejecting one has reached
+	// ERROR yet. Wait for that transition rather than look for it once.
 	var badID string
-	for _, ev := range obs.EventsByType("PipelineStateChanged") {
-		if ev.Data["newState"] == laredo.PipelineError {
-			badID, _ = ev.Data["pipelineID"].(string)
+	testutil.AssertEventually(t, 5*time.Second, func() bool {
+		for _, ev := range obs.EventsByType("PipelineStateChanged") {
+			if ev.Data["newState"] == laredo.PipelineError {
+				badID, _ = ev.Data["pipelineID"].(string)
+			}
 		}
-	}
-	if badID == "" {
-		t.Fatal("isolated pipeline never entered ERROR")
-	}
+		return badID != ""
+	}, "isolated pipeline never entered ERROR")
 
 	src.FailStream(errors.New("connection reset"))
 	testutil.AssertEventually(t, 5*time.Second, func() bool {
