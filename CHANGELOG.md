@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
 ### Added
 - **`memory.DiscardRows()`** (`CompiledTarget` option): keep only the compiled
   object for each row, not a copy of the source row. Cuts retained heap for
@@ -14,6 +16,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bytes per row). `ExportSnapshot` then returns an error and
   `SupportsConsistentSnapshot` reports `false`; do not combine it with a
   snapshot store. See the In-Memory Targets guide.
+
+### Changed
+- Dependency updates: the `golang.org/x`, AWS SDK, pgx, OpenTelemetry and
+  testcontainers groups (#82), `klauspost/compress` 1.20.2 (#83). Modules that
+  depend on laredo inherit these minimums.
+
+## [0.3.0] – [0.4.0] - 2026-07-01 – 2026-11-10
+
+The entries below shipped across v0.3.0 and v0.4.0. The changelog was not cut
+when those tags were made, so they are recorded together rather than guessed
+apart.
+
+### Added
 - **Archive source** (`source/archive`, EDR-0006): replay a snapshotter archive
   (base snapshot + diffs + manifest) from disk as a `SyncSource`, so an engine can
   start with no database — for offline backup/restore, immediate startup, and
@@ -176,6 +191,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Docs**: Fan-out client library guide, custom source/target implementation guides, environment variables reference, error codes reference, four operational runbooks (slot invalidation, reset source, snapshot restore, scaling fan-out), gRPC API reference for Replication service
 - `CONTRIBUTING.md` with development workflow and code style guide
 
-[Unreleased]: https://github.com/zourzouvillys/laredo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/zourzouvillys/laredo/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/zourzouvillys/laredo/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/zourzouvillys/laredo/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/zourzouvillys/laredo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/zourzouvillys/laredo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/zourzouvillys/laredo/releases/tag/v0.1.0
